@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Tags are v and the version, for example `v1.2.3`.
+
+## [Unreleased]
+
+### Added
+
+- `rmkeepawake run`, the service: while the switch is on or a timed hold runs, it writes a hovering pen movement to
+  the Paper Pro family's pen every 30 seconds, which the interface counts as use; never within 30 seconds of real pen
+  or touch input, never a touch or pressure, and nothing on a tablet whose pen it does not know.
+- `on`, `off`, `hold NAME SECS` and `status`, with one stable status line for scripts; timed holds last at most four
+  hours and end when their holder stops renewing them for three minutes.
+- `install`, `repair` and `uninstall` (each with `--dry-run`): the service is installed lastingly without unmounting
+  `/etc` and without restarting the interface; uninstall removes everything it wrote.
+- The files for QML apps and patches (the switch, the holds, the state), documented in
+  [docs/INTERFACE.md](docs/INTERFACE.md).
+- A static binary for the Paper Pro family (`aarch64`), with `SHA256SUMS` and a build provenance attestation.
