@@ -28,7 +28,7 @@ One line on standard output: the tool's name, `status`, then `key=value` fields 
 no spaces. A later version may add fields: read the keys you know and ignore the others.
 
 ```text
-rmkeepawake status version=0.1.0 installed=yes unit=yes enabled=yes active=yes repair=no switch=on holding=yes reasons=switch,paprika until=1766150000 poked=1766149970 pen=event2
+rmkeepawake status version=0.1.0 installed=yes unit=yes enabled=yes active=yes repair=no toggle=yes switch=on holding=yes reasons=switch,paprika until=1766150000 poked=1766149970 pen=event2
 ```
 
 | Field | Values |
@@ -38,6 +38,7 @@ rmkeepawake status version=0.1.0 installed=yes unit=yes enabled=yes active=yes r
 | `unit` | The service file and its link: `yes` in place, `no` missing, `until-restart` only in the running system, `after-restart` only in the lasting copy. |
 | `enabled`, `active` | What systemd says of `rmkeepawake.service`. |
 | `repair` | `needed` when the binary is there and the service is not in full (after an OS update); `repair` fixes it. |
+| `toggle` | The toggle in Settings, Battery: `yes` in place, `no` not there, `other-version` (the software is not the one it is made for), `no-xovi` (qt-resource-rebuilder is not there). |
 | `switch` | `on` or `off`: the switch. |
 | `holding` | `yes` while the service holds the tablet awake. Always `no` when the service is not running. |
 | `reasons` | Why it holds: `switch`, then the holders' names, comma separated; `none` without a reason. |

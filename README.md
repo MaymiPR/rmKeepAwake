@@ -18,7 +18,8 @@ is right most of the time, and wrong when the tablet shows a recipe while you co
 you read from across the room. rmKeepAwake keeps it awake while you ask it to, and lets it sleep again as soon as you
 stop asking.
 
-xovi and its extensions are not needed for the service. rmKeepAwake is an independent project. It is not affiliated
+xovi and its extensions are not needed for the service; the toggle in Settings, Battery needs xovi with
+qt-resource-rebuilder. rmKeepAwake is an independent project. It is not affiliated
 with, endorsed by or sponsored by reMarkable AS. reMarkable is their name and only says which tablets it works with.
 Changing a reMarkable's system is at your own risk.
 
@@ -43,7 +44,7 @@ keep this tablet awake.
 
 | Reason | Set by | Holds until |
 |---|---|---|
-| The switch | `rmkeepawake on` over SSH (the home server's web page) | it is switched off. It stays on across a restart of the interface and a reboot. |
+| The switch | `rmkeepawake on` over SSH (the home server's web page), or the toggle in Settings, Battery | it is switched off. It stays on across a restart of the interface and a reboot. |
 | A timed hold | an app on the tablet, such as rMPaprika while a timer runs | its deadline, or when the app stops renewing it for 3 minutes (the app closed or crashed), and at most 4 hours |
 
 A hold that reached its 4 hours ends even when the app keeps asking; deleting and writing the hold again does not
@@ -87,9 +88,9 @@ To remove it, with everything it wrote: `/home/root/rmkeepawake/rmkeepawake unin
 | `on`, `off` | Turns the switch on or off, then prints the status line as the service reports it. |
 | `status` | One line: the installation, and what the service holds the tablet for now. Exits 3 when not installed. |
 | `hold NAME SECS` | A timed hold for `NAME` for `SECS` seconds (at most 4 hours; `0` lets go). It ends after 3 minutes unless renewed. |
-| `install` | Installs or upgrades the binary and its service, and starts the service. The switch starts off. |
+| `install` | Installs or upgrades the binary, its service and the Battery toggle, and starts the service. The switch starts off. |
 | `repair` | Writes the service again after an OS update. |
-| `uninstall` | Stops and removes the service and deletes `/home/root/rmkeepawake` and `/run/rmkeepawake`. |
+| `uninstall` | Stops and removes the service and the toggle, and deletes `/home/root/rmkeepawake` and `/run/rmkeepawake`. |
 | `run` | Keeps the tablet awake while held (what the service runs). |
 | `version` | Prints the version. |
 
@@ -107,6 +108,15 @@ hold files and the state file, with a QML example for an app or patch inside the
 - **From QML** (an app or a qt-resource-rebuilder patch; xovi allows XMLHttpRequest to files): write a deadline in
   Unix seconds to `file:///run/rmkeepawake/holds/<name>` and write it again every 60 seconds while you need the
   hold; read `file:///run/rmkeepawake/state` for the true state.
+
+## The toggle in Settings, Battery
+
+`install` also puts a "Keep awake" toggle at the end of the tablet's own Settings, Battery page: a
+qt-resource-rebuilder patch (`patch/rmkeepawake-3.29.qmd`), copied to `/home/root/xovi/exthome/qt-resource-rebuilder/`.
+It shows after the interface next starts with xovi (rmKeepAwake never restarts it), and only while rmKeepAwake is
+installed. It is made for the software version 3.29: on another version `install` and `repair` leave it out (and take
+it away after an OS update), and `status` says `toggle=other-version`. Without it the service, the switch over SSH and
+the timed holds work the same.
 
 ## Documentation
 

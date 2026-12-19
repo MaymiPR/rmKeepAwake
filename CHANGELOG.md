@@ -17,4 +17,7 @@ All notable changes to this project are documented here. The format follows
   `/etc` and without restarting the interface; uninstall removes everything it wrote.
 - The files for QML apps and patches (the switch, the holds, the state), documented in
   [docs/INTERFACE.md](docs/INTERFACE.md).
+- A "Keep awake" toggle in the tablet's Settings, Battery (a qt-resource-rebuilder patch for software 3.29), put in
+  place by `install` and `repair` and removed by `uninstall` and on another software version; `status` reports it as
+  `toggle=`.
 - A static binary for the Paper Pro family (`aarch64`), with `SHA256SUMS` and a build provenance attestation.

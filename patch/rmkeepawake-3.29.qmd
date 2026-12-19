@@ -1,0 +1,98 @@
+; rmKeepAwake: a "Keep awake" toggle at the end of the tablet's Settings, Battery. It turns the rmKeepAwake switch
+; on and off (the file /home/root/rmkeepawake/switch) and shows what the rmKeepAwake service reports
+; (/run/rmkeepawake/state). The toggle shows only when rmKeepAwake is installed.
+;
+; For reMarkable software 3.29 only. Needs xovi with qt-resource-rebuilder, which also lets the interface read and
+; write these files. On another software version this patch does not apply: the toggle is absent, and the service,
+; the switch over SSH and the timed holds still work.
+; `rmkeepawake install` copies it to /home/root/xovi/exthome/qt-resource-rebuilder/; it shows after the interface
+; next starts with xovi. `rmkeepawake uninstall` removes it.
+;
+; SPDX-License-Identifier: AGPL-3.0-only
+
+AFFECT /qml/device/view/settings/Battery.qml
+    TRAVERSE Item#root
+        TRAVERSE ColumnLayout#column
+            LOCATE AFTER ALL
+            INSERT {
+                ArkControls.Panel {
+                    id: rmKeepAwakePanel
+
+                    // what the service last reported; installed: the mod's version file is there
+                    property bool installed: false
+                    property bool running: false
+                    property bool switchOn: false
+                    property bool holding: false
+                    property string reasons: ""
+
+                    function readFile(path, done) {
+                        var x = new XMLHttpRequest();
+                        x.onreadystatechange = function () {
+                            if (x.readyState === XMLHttpRequest.DONE)
+                                done(x.responseText ? String(x.responseText) : "");
+                        };
+                        x.open("GET", path);
+                        x.send();
+                    }
+
+                    function refresh() {
+                        readFile("file:///home/root/rmkeepawake/version.txt", function (v) {
+                            rmKeepAwakePanel.installed = v.trim().length > 0;
+                        });
+                        readFile("file:///run/rmkeepawake/state", function (s) {
+                            var f = {};
+                            s.trim().split(" ").forEach(function (w) {
+                                var i = w.indexOf("=");
+                                if (i > 0)
+                                    f[w.slice(0, i)] = w.slice(i + 1);
+                            });
+                            rmKeepAwakePanel.running = f.holding !== undefined;
+                            rmKeepAwakePanel.switchOn = f["switch"] === "on";
+                            rmKeepAwakePanel.holding = f.holding === "yes";
+                            rmKeepAwakePanel.reasons = f.reasons || "";
+                        });
+                    }
+
+                    function activate() {
+                        var on = !rmKeepAwakePanel.switchOn;
+                        var x = new XMLHttpRequest();
+                        x.open("PUT", "file:///home/root/rmkeepawake/switch");
+                        x.send(on ? "on\n" : "off\n");
+                        // shown at once; the service's own state is read back a moment later
+                        rmKeepAwakePanel.switchOn = on;
+                        rmKeepAwakeSoon.restart();
+                    }
+
+                    label: "Keep awake"
+                    description: {
+                        if (!rmKeepAwakePanel.running)
+                            return "The rmKeepAwake service is not running.";
+                        var now = (rmKeepAwakePanel.holding && !rmKeepAwakePanel.switchOn)
+                            ? "Kept awake now for: " + rmKeepAwakePanel.reasons.split(",").join(", ") + ". " : "";
+                        return now + "While on, the tablet does not sleep: it stays unlocked and uses battery.";
+                    }
+                    Layout.fillWidth: true
+                    visible: rmKeepAwakePanel.installed
+
+                    action: ArkToggleWrapper {
+                        enabled: rmKeepAwakePanel.running
+                        checked: rmKeepAwakePanel.switchOn
+                        extendedMouseArea.onPressed: rmKeepAwakePanel.activate()
+                    }
+                }
+
+                Timer {
+                    id: rmKeepAwakeSoon
+                    interval: 1000
+                    onTriggered: rmKeepAwakePanel.refresh()
+                }
+
+                // read again every 5 s while the Battery page shows
+                Timer {
+                    interval: 5000
+                    repeat: true
+                    triggeredOnStart: true
+                    running: root.visible
+                    onTriggered: rmKeepAwakePanel.refresh()
+                }
+            }
