@@ -113,9 +113,18 @@ mod linux {
 
     /// Writes a small file through a temporary one, so a reader never sees half of it.
     fn write_small(path: &str, text: &str) -> std::io::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
         let tmp = format!("{path}.new");
         fs::write(&tmp, text)?;
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600))?;
         fs::rename(&tmp, path)
+    }
+
+    /// Makes a folder that only root may read and write.
+    fn root_dir(path: &str) -> std::io::Result<()> {
+        use std::os::unix::fs::PermissionsExt;
+        fs::create_dir_all(path)?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700))
     }
 
     /// Watches the switch's directory and the holds' for changes, so a change is seen at once.
@@ -164,7 +173,7 @@ mod linux {
     }
 
     pub fn run() -> Result<(), String> {
-        fs::create_dir_all(HOLDS).map_err(|e| format!("{HOLDS}: {e}"))?;
+        root_dir(HOLDS).map_err(|e| format!("{HOLDS}: {e}"))?;
         let mut inputs = Inputs::find()?;
         let range = |axis| inputs.pen.range(axis);
         let (x, y) = match (range(ABS_X), range(ABS_Y)) {
@@ -201,8 +210,10 @@ mod linux {
             }
             if d.holding() {
                 let due = last_poke.is_none_or(|t| t.elapsed() >= POKE_EVERY);
+                // a pen near or on the screen, or a finger resting on it (which sends no events while still)
                 let pen_near = inputs.pen.down(BTN_TOOL_PEN) || inputs.pen.down(BTN_TOUCH);
-                let in_use = pen_near || now_ms().saturating_sub(real_ms) < QUIET_MS;
+                let finger = inputs.touch.as_ref().is_some_and(|t| t.down(BTN_TOUCH));
+                let in_use = pen_near || finger || now_ms().saturating_sub(real_ms) < QUIET_MS;
                 if due && !in_use {
                     own_ms = now_ms();
                     match inputs.pen.write_all_once(&poke) {
@@ -238,17 +249,22 @@ mod linux {
             if let Some(t) = d.next_change(&files) {
                 at_most((t.saturating_sub(now) as i64) * 1000 + 10);
             }
-            let mut fds = vec![libc::pollfd {
-                fd: inputs.pen.file.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            }];
-            if let Some(t) = &inputs.touch {
+            // the pen and the touch screen are listened to only while held: otherwise their events do not matter, and
+            // writing on the tablet would wake this service for every one of them
+            let mut fds = Vec::new();
+            if d.holding() {
                 fds.push(libc::pollfd {
-                    fd: t.file.as_raw_fd(),
+                    fd: inputs.pen.file.as_raw_fd(),
                     events: libc::POLLIN,
                     revents: 0,
                 });
+                if let Some(t) = &inputs.touch {
+                    fds.push(libc::pollfd {
+                        fd: t.file.as_raw_fd(),
+                        events: libc::POLLIN,
+                        revents: 0,
+                    });
+                }
             }
             if let Some(w) = &watch {
                 fds.push(libc::pollfd {
@@ -260,6 +276,8 @@ mod linux {
             let timeout = wait_ms.min(i64::from(i32::MAX)) as i32;
             // SAFETY: `fds` is a valid array of its own length
             unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
+            // read (or, while not held, throw away) what the inputs said; only events of the last 30 s matter, and they
+            // carry their own time
             if let Some(t) = heard(&mut inputs.pen.file, own_ms) {
                 real_ms = real_ms.max(t);
             }
@@ -328,7 +346,7 @@ mod linux {
             return Ok(());
         }
         let was = Path::new(PATCH).is_file();
-        write_home(PATCH, PATCH_TEXT.as_bytes(), 0o644, dry)?;
+        write_home(PATCH, PATCH_TEXT.as_bytes(), 0o600, dry)?;
         if !was {
             println!("toggle: shows in Settings, Battery after the interface next starts with xovi");
         }
@@ -430,13 +448,16 @@ mod linux {
             let me = std::env::current_exe().map_err(|e| format!("this binary: {e}"))?;
             if fs::canonicalize(&me).ok() != fs::canonicalize(BIN).ok() {
                 let data = fs::read(&me).map_err(|e| format!("{}: {e}", me.display()))?;
-                write_home(BIN, &data, 0o755, dry)?;
+                write_home(BIN, &data, 0o700, dry)?;
             }
             // a new install starts with the switch off; a reinstall keeps it as it was
             if !Path::new(SWITCH).exists() {
-                write_home(SWITCH, b"off\n", 0o644, dry)?;
+                write_home(SWITCH, b"off\n", 0o600, dry)?;
             }
-            write_home(VERSION_FILE, format!("{}\n", env!("CARGO_PKG_VERSION")).as_bytes(), 0o644, dry)?;
+            write_home(VERSION_FILE, format!("{}\n", env!("CARGO_PKG_VERSION")).as_bytes(), 0o600, dry)?;
+            if !dry {
+                root_dir(DIR).map_err(|e| format!("{DIR}: {e}"))?;
+            }
         }
         place_toggle(dry)?;
         let out = persist::change(&installed_ops(), !dry).map_err(|e| format!("the system files: {e}"))?;

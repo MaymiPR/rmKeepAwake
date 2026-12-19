@@ -49,7 +49,9 @@ keep this tablet awake.
 
 A hold that reached its 4 hours ends even when the app keeps asking; deleting and writing the hold again does not
 start a new 4 hours. After 10 minutes without a hold the app may begin a new one. Holds are kept in memory and are
-gone after a reboot.
+gone after a reboot. The 4 hours guard against an app that forgets to let go, not against a program that means to
+keep the tablet awake: a holder that changes its name, or a restart of the service, starts a new 4 hours (and any
+program running as root can turn the switch on).
 
 ## Battery
 

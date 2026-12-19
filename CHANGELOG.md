@@ -10,12 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - `rmkeepawake run`, the service: while the switch is on or a timed hold runs, it writes a hovering pen movement to
   the Paper Pro family's pen every 30 seconds, which the interface counts as use; never within 30 seconds of real pen
-  or touch input, never a touch or pressure, and nothing on a tablet whose pen it does not know.
+  or touch input or while a finger rests on the screen, never a touch or pressure, and nothing on a tablet whose pen
+  it does not know. It listens to the pen and the touch screen only while it holds.
 - `on`, `off`, `hold NAME SECS` and `status`, with one stable status line for scripts; timed holds last at most four
   hours and end when their holder stops renewing them for three minutes.
 - `install`, `repair` and `uninstall` (each with `--dry-run`): the service is installed lastingly without unmounting
   `/etc` and without restarting the interface; uninstall removes everything it wrote.
-- The files for QML apps and patches (the switch, the holds, the state), documented in
+- The files for QML apps and patches (the switch, the holds, the state; root's alone), documented in
   [docs/INTERFACE.md](docs/INTERFACE.md).
 - A "Keep awake" toggle in the tablet's Settings, Battery (a qt-resource-rebuilder patch for software 3.29), put in
   place by `install` and `repair` and removed by `uninstall` and on another software version; `status` reports it as

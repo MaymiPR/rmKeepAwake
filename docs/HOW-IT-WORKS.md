@@ -27,8 +27,9 @@ real pen came near).
    nothing (systemd tries five times in ten minutes, then gives up until the next boot);
 2. reads the switch and the hold files, and watches their folders for changes (inotify);
 3. while held, writes the pen movement every 30 seconds, over a point three quarters along each axis, hovering half
-   way up the distance range; not while the pen is in range or touching (`EVIOCGKEY`), and not within 30 seconds of
-   any real event from the pen or the touch screen;
+   way up the distance range; not while the pen is in range or touching or a finger rests on the screen (`EVIOCGKEY`),
+   and not within 30 seconds of any real event from the pen or the touch screen. It listens to those two devices only
+   while it holds;
 4. writes its state to `/run/rmkeepawake/state` on every change and every movement.
 
 It never grabs the input devices, never writes `BTN_TOUCH` or pressure, and has no network (`PrivateNetwork=yes`). The
