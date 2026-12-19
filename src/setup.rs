@@ -18,6 +18,37 @@ pub const UNIT_NAME: &str = "rmkeepawake.service";
 pub const UNIT: &str = "/etc/systemd/system/rmkeepawake.service";
 pub const WANTS: &str = "/etc/systemd/system/multi-user.target.wants/rmkeepawake.service";
 
+/// The toggle in Settings, Battery: a qt-resource-rebuilder patch, made for one software version.
+pub const PATCH_DIR: &str = "/home/root/xovi/exthome/qt-resource-rebuilder";
+pub const PATCH: &str = "/home/root/xovi/exthome/qt-resource-rebuilder/rmkeepawake-3.29.qmd";
+pub const PATCH_TEXT: &str = include_str!("../patch/rmkeepawake-3.29.qmd");
+/// The software versions the patch is made for.
+pub const PATCH_FOR: &str = "3.29.";
+
+/// The tablet's software version, from `/etc/os-release` (`IMG_VERSION=3.29.1.0`).
+pub fn os_version(os_release: &str) -> Option<String> {
+    os_release.lines().find_map(|l| {
+        let v = l.strip_prefix("IMG_VERSION=")?.trim().trim_matches('"');
+        (!v.is_empty() && v.bytes().all(|b| b.is_ascii_digit() || b == b'.')).then(|| v.to_string())
+    })
+}
+
+/// Whether the toggle's patch is made for this software version.
+pub fn patch_fits(version: Option<&str>) -> bool {
+    version.is_some_and(|v| v.starts_with(PATCH_FOR))
+}
+
+/// The toggle as `status` reports it: `yes` in place, `no` not there, `other-version` (made for another software
+/// version, so not installed), `no-xovi` (qt-resource-rebuilder is not there).
+pub fn toggle_word(fits: bool, xovi: bool, present: bool) -> &'static str {
+    match (present, fits, xovi) {
+        (true, _, _) => "yes",
+        (false, false, _) => "other-version",
+        (false, true, false) => "no-xovi",
+        (false, true, true) => "no",
+    }
+}
+
 /// The name every line for scripts starts with: the binary's.
 pub const TOOL: &str = "rmkeepawake";
 
@@ -85,6 +116,8 @@ pub struct Found {
     pub running_unit: bool,
     pub enabled: bool,
     pub active: bool,
+    /// The toggle's word, as `toggle_word` makes it; empty means not looked at.
+    pub toggle: &'static str,
 }
 
 /// Whether `status` asks for a repair: the binary is there and the service is not, in full.
@@ -106,12 +139,13 @@ pub fn status_line(f: &Found, state: &str, switch_file: &str) -> String {
         (false, false) => "no",
     };
     let mut line = format!(
-        "{TOOL} status version={} installed={} unit={unit} enabled={} active={} repair={}",
+        "{TOOL} status version={} installed={} unit={unit} enabled={} active={} repair={} toggle={}",
         env!("CARGO_PKG_VERSION"),
         yn(f.installed),
         yn(f.enabled),
         yn(f.active),
-        if repair_needed(f) { "needed" } else { "no" }
+        if repair_needed(f) { "needed" } else { "no" },
+        if f.toggle.is_empty() { "no" } else { f.toggle }
     );
     let fields = parse_state(state);
     let get = |k: &str| fields.iter().find(|(key, _)| key == k).map(|(_, v)| v.as_str());
@@ -188,6 +222,7 @@ mod tests {
             running_unit: true,
             enabled: true,
             active: true,
+            toggle: "yes",
         };
         let d = Decision {
             switch: true,
@@ -203,7 +238,7 @@ mod tests {
         );
         let line = status_line(&f, &state, "on");
         assert!(all_fields(&line), "{line}");
-        assert!(line.ends_with(" active=yes repair=no switch=on holding=yes reasons=switch,paprika until=1700 poked=1650 pen=event2"), "{line}");
+        assert!(line.ends_with(" active=yes repair=no toggle=yes switch=on holding=yes reasons=switch,paprika until=1700 poked=1650 pen=event2"), "{line}");
         assert!(all_fields(&result_line("uninstalled", true)));
     }
 
@@ -215,9 +250,10 @@ mod tests {
             running_unit: true,
             enabled: true,
             active: false,
+            toggle: "other-version",
         };
         let line = status_line(&stopped, "switch=on holding=yes reasons=switch until=0 poked=5 pen=event2", "on\n");
-        assert!(line.ends_with("active=no repair=no switch=on holding=no reasons=none until=0 poked=0"), "{line}");
+        assert!(line.ends_with("active=no repair=no toggle=other-version switch=on holding=no reasons=none until=0 poked=0"), "{line}");
         let none = status_line(&Found::default(), "", "");
         assert!(none.contains("installed=no") && none.contains("switch=off holding=no"), "{none}");
         assert!(all_fields(&none));
@@ -228,6 +264,26 @@ mod tests {
         };
         assert!(repair_needed(&after_update) && status_line(&after_update, "", "").contains("unit=no"));
         assert!(!repair_needed(&Found::default()));
+    }
+
+    #[test]
+    fn the_toggle_goes_only_onto_the_software_it_is_made_for() {
+        let v = os_version("NAME=x\nIMG_VERSION=\"3.29.1.0\"\nOTHER=1\n");
+        assert_eq!(v.as_deref(), Some("3.29.1.0"));
+        assert!(patch_fits(v.as_deref()));
+        assert!(!patch_fits(Some("3.30.0.12")) && !patch_fits(Some("3.2.9")) && !patch_fits(None));
+        assert_eq!(os_version("IMG_VERSION=../x"), None);
+        assert_eq!(os_version(""), None);
+        assert_eq!(toggle_word(true, true, true), "yes");
+        assert_eq!(toggle_word(false, true, false), "other-version");
+        assert_eq!(toggle_word(true, false, false), "no-xovi");
+        assert_eq!(toggle_word(true, true, false), "no");
+        // the patch changes only the Battery settings page, and writes only the two files of the interface
+        assert!(PATCH_TEXT.contains("AFFECT /qml/device/view/settings/Battery.qml"));
+        assert_eq!(PATCH_TEXT.matches("AFFECT ").count(), 1);
+        assert!(PATCH.starts_with(PATCH_DIR) && PATCH.ends_with(".qmd"));
+        assert_eq!(PATCH_TEXT.matches("\"PUT\"").count(), 1);
+        assert!(PATCH_TEXT.contains("file:///home/root/rmkeepawake/switch"));
     }
 
     #[test]

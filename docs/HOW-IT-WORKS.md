@@ -51,6 +51,7 @@ rest of the system is read-only to it (`ProtectSystem=strict`); it writes only i
 | `/home/root/rmkeepawake/rmkeepawake` | install | until uninstall |
 | `/home/root/rmkeepawake/version.txt` | install | until uninstall |
 | `/home/root/rmkeepawake/switch` | install (`off`, only when missing), `on`, `off` | until uninstall |
+| `/home/root/xovi/exthome/qt-resource-rebuilder/rmkeepawake-3.29.qmd` (the Battery toggle) | install and repair, on software 3.29 with qt-resource-rebuilder; removed on another version | until uninstall |
 | `/run/rmkeepawake/state`, `/run/rmkeepawake/holds/` | the service, while it runs | until the service stops |
 | `/run/rmkeepawake/holds/<name>` | `hold` (and QML holders) | until the service stops |
 | `/etc/systemd/system/rmkeepawake.service` | install, repair | until uninstall or an OS update |
@@ -64,8 +65,15 @@ writes, and makes it read-only again; if the kernel refuses that as busy, the in
 caches (`2` to `/proc/sys/vm/drop_caches`) and tries again. Nothing else on the root partition is touched, and the
 interface is never restarted.
 
-`uninstall` stops the service, removes both files from both `/etc` copies, and deletes `/home/root/rmkeepawake` and
-`/run/rmkeepawake`.
+`uninstall` stops the service, removes both files from both `/etc` copies and the toggle's patch, and deletes
+`/home/root/rmkeepawake` and `/run/rmkeepawake`.
+
+## The toggle
+
+The patch adds one panel at the end of Settings, Battery, after the interface's own toggles, and two timers. While
+the page shows it reads `/home/root/rmkeepawake/version.txt` (the panel shows only when it is there) and
+`/run/rmkeepawake/state` every 5 seconds; a tap writes `on` or `off` to `/home/root/rmkeepawake/switch`. It changes
+nothing else on the page and reads no other file.
 
 ## Battery
 

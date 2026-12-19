@@ -303,7 +303,46 @@ mod linux {
             running_unit: out.as_ref().is_some_and(|o| o.running.is_empty()),
             enabled: quiet(&["is-enabled", "--quiet", UNIT_NAME]),
             active: quiet(&["is-active", "--quiet", UNIT_NAME]),
+            toggle: toggle_word(patch_fits(software().as_deref()), Path::new(PATCH_DIR).is_dir(), Path::new(PATCH).is_file()),
         }
+    }
+
+    fn software() -> Option<String> {
+        os_version(&fs::read_to_string("/etc/os-release").unwrap_or_default())
+    }
+
+    /// Puts the toggle's patch in place when it fits this software and qt-resource-rebuilder is there, and removes
+    /// it when it does not fit (after an OS update). It shows from the next start of the interface with xovi; this
+    /// never restarts the interface.
+    fn place_toggle(dry: bool) -> Result<(), String> {
+        let version = software();
+        if !patch_fits(version.as_deref()) {
+            println!(
+                "toggle: made for software {PATCH_FOR}x, this is {}; not installed (everything else works)",
+                version.as_deref().unwrap_or("unknown")
+            );
+            return remove_toggle(dry);
+        }
+        if !Path::new(PATCH_DIR).is_dir() {
+            println!("toggle: {PATCH_DIR} is not there (xovi with qt-resource-rebuilder); not installed");
+            return Ok(());
+        }
+        let was = Path::new(PATCH).is_file();
+        write_home(PATCH, PATCH_TEXT.as_bytes(), 0o644, dry)?;
+        if !was {
+            println!("toggle: shows in Settings, Battery after the interface next starts with xovi");
+        }
+        Ok(())
+    }
+
+    fn remove_toggle(dry: bool) -> Result<(), String> {
+        if Path::new(PATCH).is_file() {
+            if !dry {
+                fs::remove_file(PATCH).map_err(|e| format!("{PATCH}: {e}"))?;
+            }
+            println!("{}: {PATCH}", if dry { "would remove" } else { "removed" });
+        }
+        Ok(())
     }
 
     /// Prints the status line; true when the mod is not installed (the binary is not in its place). Never fails.
@@ -399,6 +438,7 @@ mod linux {
             }
             write_home(VERSION_FILE, format!("{}\n", env!("CARGO_PKG_VERSION")).as_bytes(), 0o644, dry)?;
         }
+        place_toggle(dry)?;
         let out = persist::change(&installed_ops(), !dry).map_err(|e| format!("the system files: {e}"))?;
         report(if repair { "repair" } else { "install" }, dry, &out);
         let verb = if repair { "repaired" } else { "installed" };
@@ -422,6 +462,7 @@ mod linux {
         }
         let out = persist::change(&removed_ops(), !dry).map_err(|e| format!("the system files: {e}"))?;
         report("uninstall", dry, &out);
+        remove_toggle(dry)?;
         if dry {
             println!("would run: systemctl daemon-reload");
             for d in [DIR, RUN] {
