@@ -14,9 +14,15 @@ What counts as use, tested on a Paper Pro Move with software 3.29.1:
 | Pen in range (`BTN_TOOL_PEN` 1), a distance, a report; pen out of range, a report | no: the light sleep came 4 minutes after each wake |
 | Pen in range with a position (`ABS_X`, `ABS_Y`, `ABS_DISTANCE`), a report; a move of 10 units, a report; pen out of range, a report | yes: no sleep while it ran; the light sleep came 4 minutes after the last one |
 
-rmKeepAwake writes the second. A write to an input device takes whole events (24 bytes each on the Paper Pro); the
-whole movement goes in one write, so the pen is never left "in range" (which would stop the touch screen until a
-real pen came near).
+rmKeepAwake writes the second, with the distance also changing by 1 in the second report. A write to an input device
+takes whole events (24 bytes each on the Paper Pro); the whole movement goes in one write, so the pen is never left
+"in range" (which would stop the touch screen until a real pen came near).
+
+The kernel keeps the last value of each axis and drops an event that repeats it, for every reader. A movement that
+wrote the same distance every time delivered it only once: an interface started afterwards, with no real pen use
+since, never saw a distance and counted none of the movements as use (found on 2026-12-19, after an interface
+restart). So every axis changes within each movement and ends on a value the next movement's first report differs
+from.
 
 ## The service
 
@@ -39,7 +45,7 @@ rest of the system is read-only to it (`ProtectSystem=strict`); it writes only i
 
 | Event | What happens |
 |---|---|
-| The interface restarts | Nothing: the service does not depend on it and keeps its pen device open. |
+| The interface restarts | Nothing: the service does not depend on it and keeps its pen device open. Every movement changes each axis, so the new interface sees a whole movement from the first one on. |
 | The tablet reboots | The service starts with the system; the switch is on the home partition and stays as it was. Timed holds are gone. |
 | The tablet sleeps (power button) | The service sleeps with it and goes on when it wakes. It does not wake the tablet. |
 | An OS update | The new system has no service file: nothing holds until `rmkeepawake repair` (or the server's repair) puts it back. The binary and the switch stay on `/home`. |
