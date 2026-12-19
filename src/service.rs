@@ -32,14 +32,13 @@ pub use elsewhere::{hold, install, run, set_switch, status, uninstall};
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use crate::hold::{self, Holds};
+    use crate::hold::{self, Holds, Look};
     use crate::pen::{self, Inputs, ABS_DISTANCE, ABS_X, ABS_Y, BTN_TOOL_PEN, BTN_TOUCH, EVENT_SIZE};
     use crate::persist;
     use crate::setup::*;
     use std::fs;
     use std::io::Read;
     use std::os::unix::fs::OpenOptionsExt;
-    use std::os::fd::AsRawFd;
     use std::path::Path;
     use std::process::Command;
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -154,8 +153,9 @@ mod linux {
         }
     }
 
-    /// Reads what an input device has said since the last look; the time of the newest event that is not the poke's
-    /// own (stamped within `OWN_MS` of `own`, the last poke's time in ms).
+    /// Reads what an input device has queued since the last look; the time of the newest event that is not the
+    /// poke's own (stamped within `OWN_MS` of `own`, the last poke's time in ms). When the kernel's queue overflowed
+    /// it kept the newest events, so the newest time is still right.
     fn heard(dev: &mut fs::File, own: u64) -> Option<u64> {
         let mut buf = vec![0u8; EVENT_SIZE * 64];
         let mut newest = None;
@@ -194,7 +194,8 @@ mod linux {
             println!("cannot watch for changes; looking every 5 s instead");
         }
         let mut holds = Holds::default();
-        let mut last_poke: Option<Instant> = None;
+        // while held, when to look next: poke, or find the tablet in use and look again later
+        let mut next_look: Option<Instant> = None;
         let mut poked_s = 0u64;
         let mut own_ms = 0u64;
         let mut real_ms = 0u64;
@@ -209,24 +210,34 @@ mod linux {
                 last_reasons = d.reasons();
             }
             if d.holding() {
-                let due = last_poke.is_none_or(|t| t.elapsed() >= POKE_EVERY);
-                // a pen near or on the screen, or a finger resting on it (which sends no events while still)
-                let pen_near = inputs.pen.down(BTN_TOOL_PEN) || inputs.pen.down(BTN_TOUCH);
-                let finger = inputs.touch.as_ref().is_some_and(|t| t.down(BTN_TOUCH));
-                let in_use = pen_near || finger || now_ms().saturating_sub(real_ms) < QUIET_MS;
-                if due && !in_use {
-                    own_ms = now_ms();
-                    match inputs.pen.write_all_once(&poke) {
-                        Ok(()) => poked_s = now,
-                        Err(e) => println!("poke: {e}"),
+                let at = *next_look.get_or_insert_with(Instant::now);
+                if Instant::now() >= at {
+                    // the inputs are read only here, when a poke is due: their events carry their own time, so what
+                    // queued since the last look tells when the tablet was last used, and writing on it never wakes
+                    // this service
+                    // (an event stamped after now, from a clock set back, counts as now)
+                    let newest = [
+                        heard(&mut inputs.pen.file, own_ms),
+                        inputs.touch.as_mut().and_then(|t| heard(&mut t.file, 0)),
+                    ];
+                    for t in newest.into_iter().flatten() {
+                        real_ms = real_ms.max(t.min(now_ms()));
                     }
-                    last_poke = Some(Instant::now());
-                } else if due {
-                    // real use counts by itself; look again a full period later
-                    last_poke = Some(Instant::now());
+                    let next = match look(&inputs, real_ms, now_ms()) {
+                        Look::Poke => {
+                            own_ms = now_ms();
+                            match inputs.pen.write_all_once(&poke) {
+                                Ok(()) => poked_s = now,
+                                Err(e) => println!("poke: {e}"),
+                            }
+                            POKE_EVERY
+                        }
+                        Look::Later(wait) => wait,
+                    };
+                    next_look = Some(Instant::now() + next);
                 }
             } else {
-                last_poke = None;
+                next_look = None;
             }
             let state = state_line(&d, poked_s, &inputs.pen.name);
             if state != last_state {
@@ -235,61 +246,42 @@ mod linux {
                 }
                 last_state = state;
             }
-            // wait for a change, an input event, the next poke, or a hold that ends by itself
+            // wait for a change to the files, the next look, or a hold that ends by itself
             let mut wait_ms: i64 = if watch.is_some() { -1 } else { 5_000 };
             let mut at_most = |ms: i64| {
                 if wait_ms < 0 || ms < wait_ms {
                     wait_ms = ms.max(0);
                 }
             };
-            if d.holding() {
-                let left = last_poke.map_or(Duration::ZERO, |t| POKE_EVERY.saturating_sub(t.elapsed()));
-                at_most(left.as_millis() as i64 + 10);
+            if let Some(at) = next_look {
+                at_most(at.saturating_duration_since(Instant::now()).as_millis() as i64 + 10);
             }
             if let Some(t) = d.next_change(&files) {
                 at_most((t.saturating_sub(now) as i64) * 1000 + 10);
             }
-            // the pen and the touch screen are listened to only while held: otherwise their events do not matter, and
-            // writing on the tablet would wake this service for every one of them
-            let mut fds = Vec::new();
-            if d.holding() {
-                fds.push(libc::pollfd {
-                    fd: inputs.pen.file.as_raw_fd(),
-                    events: libc::POLLIN,
-                    revents: 0,
-                });
-                if let Some(t) = &inputs.touch {
-                    fds.push(libc::pollfd {
-                        fd: t.file.as_raw_fd(),
-                        events: libc::POLLIN,
-                        revents: 0,
-                    });
-                }
-            }
-            if let Some(w) = &watch {
-                fds.push(libc::pollfd {
+            let mut fds: Vec<libc::pollfd> = watch
+                .iter()
+                .map(|w| libc::pollfd {
                     fd: w.fd,
                     events: libc::POLLIN,
                     revents: 0,
-                });
-            }
+                })
+                .collect();
             let timeout = wait_ms.min(i64::from(i32::MAX)) as i32;
             // SAFETY: `fds` is a valid array of its own length
             unsafe { libc::poll(fds.as_mut_ptr(), fds.len() as libc::nfds_t, timeout) };
-            // read (or, while not held, throw away) what the inputs said; only events of the last 30 s matter, and they
-            // carry their own time
-            if let Some(t) = heard(&mut inputs.pen.file, own_ms) {
-                real_ms = real_ms.max(t);
-            }
-            if let Some(touch) = inputs.touch.as_mut() {
-                if let Some(t) = heard(&mut touch.file, 0) {
-                    real_ms = real_ms.max(t);
-                }
-            }
             if let Some(w) = &watch {
                 w.drain();
             }
         }
+    }
+
+    /// Whether to poke now, from the devices' key state and the newest real event.
+    fn look(inputs: &Inputs, real_ms: u64, now_ms: u64) -> Look {
+        // a pen near or on the screen, or a finger resting on it (which sends no events while still)
+        let pen_near = inputs.pen.down(BTN_TOOL_PEN) || inputs.pen.down(BTN_TOUCH);
+        let finger = inputs.touch.as_ref().is_some_and(|t| t.down(BTN_TOUCH));
+        hold::when_to_poke(pen_near || finger, real_ms, now_ms, QUIET_MS, POKE_EVERY)
     }
 
     fn quiet(args: &[&str]) -> bool {

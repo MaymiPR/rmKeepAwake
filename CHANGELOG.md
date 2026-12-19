@@ -11,8 +11,10 @@ All notable changes to this project are documented here. The format follows
 - `rmkeepawake run`, the service: while the switch is on or a timed hold runs, it writes a hovering pen movement to
   the Paper Pro family's pen every 30 seconds, which the interface counts as use; never within 30 seconds of real pen
   or touch input or while a finger rests on the screen, never a touch or pressure, and nothing on a tablet whose pen
-  it does not know. It listens to the pen and the touch screen only while it holds. Every axis changes within each
-  movement, so an interface started after the last real pen use still counts it.
+  it does not know. It reads the pen's and the touch screen's queued events only when a movement is due, so writing on
+  the tablet never wakes it. Every axis changes within each movement, so an interface started after the last real pen
+  use still counts it. The service runs hardened: no network, no writes outside its runtime folder, no device but the
+  input devices, restarted only when it fails.
 - `on`, `off`, `hold NAME SECS` and `status`, with one stable status line for scripts; timed holds last at most four
   hours and end when their holder stops renewing them for three minutes.
 - `install`, `repair` and `uninstall` (each with `--dry-run`): the service is installed lastingly without unmounting

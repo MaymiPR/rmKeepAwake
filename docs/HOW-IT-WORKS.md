@@ -34,12 +34,28 @@ from.
 2. reads the switch and the hold files, and watches their folders for changes (inotify);
 3. while held, writes the pen movement every 30 seconds, over a point three quarters along each axis, hovering half
    way up the distance range; not while the pen is in range or touching or a finger rests on the screen (`EVIOCGKEY`),
-   and not within 30 seconds of any real event from the pen or the touch screen. It listens to those two devices only
-   while it holds;
+   and not within 30 seconds of any real event from the pen or the touch screen. It reads those two devices only when
+   a movement is due: their events carry their own time, so the queue since the last look says when the tablet was
+   last used, and writing on the tablet never wakes the service. Found in use, it looks again when the 30 seconds
+   have passed;
 4. writes its state to `/run/rmkeepawake/state` on every change and every movement.
 
+It wakes only when the switch or a hold file changes, when a movement is due, and when a hold ends by itself.
+
 It never grabs the input devices, never writes `BTN_TOUCH` or pressure, and has no network (`PrivateNetwork=yes`). The
-rest of the system is read-only to it (`ProtectSystem=strict`); it writes only its runtime folder.
+rest of the system is read-only to it (`ProtectSystem=strict`); it writes only its runtime folder (`0700`, its files
+`0600`), reads its own folder read-only, and may open no device but the input devices (`DevicePolicy=closed`,
+`DeviceAllow=char-input rw`). It cannot gain privileges, load kernel modules, change kernel settings or cgroups, or
+make memory both writable and executable. systemd restarts it only when it fails, at most five times in ten minutes.
+The unit names no other service: it waits for nothing and nothing waits for it, so it can neither hold up nor
+restart the interface.
+
+### The 4 hour cap
+
+A timed hold lasts at most 4 hours from when its holder began it, however often it is renewed, and deleting or
+rewriting the file does not start a new 4 hours. The cap is a guard against an app that forgets to let go, not a
+guarantee: a holder that uses a new name each time, or a restart of the service (which forgets the holds), starts a
+new 4 hours. The switch has no cap at all, by the owner's decision.
 
 ### Across a restart of the interface, a reboot, an OS update
 
@@ -99,5 +115,16 @@ service's own share (one wake and one write every 30 seconds) is too small to se
   movement. A 40 second hold ended at its deadline, and a hold that was not renewed ended by itself after 3 minutes.
   `uninstall` left nothing: no unit or link in the running `/etc` or in the root partition's own `/etc` (checked
   through a read-only bind of `/`), no folders, no patch. The Battery toggle's patch loads with qmldiff.
-- In CI: the rules for the switch and holds, the event layout, the pen search, the lines for scripts, and the lasting
-  writes on real mounts shaped like the tablet's (`tests/overlay.sh`).
+- The Battery toggle, by the owner on the same tablet (2026-12-19): it shows at the end of Settings, Battery, turns
+  the switch on and off, and writing for a minute with the switch on behaved normally; the service sent no movement
+  while they wrote.
+- A timed hold from rmPaprika (2026-12-19): a 10 minute timer held the tablet awake, its `0` let go at once,
+  and the light sleep came 4 minutes after the last movement.
+- A bug found the same night: after the interface restarted, with no real pen use since, the switch held nothing; the
+  movement wrote the same distance every time, and the kernel delivers a repeated value only once (see the signal
+  above). Fixed by changing the distance within each movement; the fix still has to be proven on the tablet across an
+  interface restart and a sleep and wake by the power button.
+- Not yet measured: the service's own processor time while someone writes with the switch on.
+- In CI: the rules for the switch and holds and for when to move the pen, the event layout and the kernel's filter,
+  the pen search, the unit, the lines for scripts, and the lasting writes on real mounts shaped like the tablet's
+  (`tests/overlay.sh`).

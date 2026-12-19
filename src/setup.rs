@@ -53,8 +53,9 @@ pub fn toggle_word(fits: bool, xovi: bool, present: bool) -> &'static str {
 pub const TOOL: &str = "rmkeepawake";
 
 /// The service. It needs the home partition (the binary, the switch) and writes only its runtime directory, which
-/// systemd makes and removes; it has no network. After five failed starts in ten minutes (no pen device, say)
-/// systemd stops trying until the next boot or `systemctl restart`.
+/// systemd makes and removes; it has no network, and of the devices only the input devices. After five failed starts
+/// in ten minutes (no pen device, say) systemd stops trying until the next boot or `systemctl restart`. Nothing in it
+/// orders it against the interface or can restart the interface.
 pub const UNIT_TEXT: &str = "\
 [Unit]
 Description=Keep the tablet awake while its switch is on or a timed hold runs (rmKeepAwake)
@@ -65,7 +66,7 @@ StartLimitBurst=5
 [Service]
 Type=simple
 ExecStart=/home/root/rmkeepawake/rmkeepawake run
-Restart=always
+Restart=on-failure
 RestartSec=10
 RuntimeDirectory=rmkeepawake
 RuntimeDirectoryMode=0700
@@ -73,6 +74,15 @@ PrivateNetwork=yes
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadOnlyPaths=/home/root/rmkeepawake
+DevicePolicy=closed
+DeviceAllow=char-input rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
 
 [Install]
 WantedBy=multi-user.target
@@ -199,6 +209,22 @@ mod tests {
         // the runtime directory is the one the files below live in, and the service has no network
         assert_eq!(format!("/run/{}", "rmkeepawake"), RUN);
         assert!(UNIT_TEXT.contains("RuntimeDirectory=rmkeepawake") && UNIT_TEXT.contains("PrivateNetwork=yes"));
+        // the hardening the audit asked for: root-only runtime folder, nothing writable but it, the input devices
+        // only, restarted only when it fails, and nothing tied to the interface
+        for line in [
+            "RuntimeDirectoryMode=0700",
+            "NoNewPrivileges=yes",
+            "ProtectSystem=strict",
+            "ReadOnlyPaths=/home/root/rmkeepawake",
+            "DevicePolicy=closed",
+            "DeviceAllow=char-input rw",
+            "Restart=on-failure",
+        ] {
+            assert!(UNIT_TEXT.lines().any(|l| l == line), "{line}");
+        }
+        for word in ["xochitl", "Before=", "After=", "Requires=", "BindsTo=", "PartOf=", "Wants="] {
+            assert!(!UNIT_TEXT.contains(word), "{word}");
+        }
         assert!(HOLDS.starts_with(RUN) && STATE.starts_with(RUN));
         assert!(BIN.starts_with(DIR) && SWITCH.starts_with(DIR) && VERSION_FILE.starts_with(DIR));
         assert_eq!(installed_ops().iter().map(|o| o.path()).collect::<Vec<_>>(), [UNIT, WANTS]);

@@ -12,7 +12,8 @@ scripts/build.sh   the static aarch64 binary into dist/, with SHA256SUMS (CI run
 
 ## Where things are
 
-- `src/hold.rs`: the rules for the switch and the holds (4 h cap, 3 min lease, 10 min rest, 16 holders). Pure.
+- `src/hold.rs`: the rules for the switch and the holds (4 h cap, 3 min lease, 10 min rest, 16 holders), and when
+  to move the pen (never within 30 s of real input or while a pen or finger is down). Pure.
 - `src/pen.rs`: the pen movement's bytes, the capability bitmaps, the known pen names; the devices on Linux.
 - `src/setup.rs`: paths, the unit, the status and state lines. `src/service.rs`: the commands and the service loop.
 - `src/persist.rs`: lasting writes to the root partition's own `/etc`, the same module as xovi-tripletap-rs
