@@ -18,9 +18,9 @@ is right most of the time, and wrong when the tablet shows a recipe while you co
 you read from across the room. rmKeepAwake keeps it awake while you ask it to, and lets it sleep again as soon as you
 stop asking.
 
-xovi and its extensions are not needed for the service. rmKeepAwake is an independent project. It is not affiliated with, endorsed by or sponsored by
-reMarkable AS. reMarkable is their name and only says which tablets it works with. Changing a reMarkable's system is
-at your own risk.
+xovi and its extensions are not needed for the service. rmKeepAwake is an independent project. It is not affiliated
+with, endorsed by or sponsored by reMarkable AS. reMarkable is their name and only says which tablets it works with.
+Changing a reMarkable's system is at your own risk.
 
 ## How it works
 
