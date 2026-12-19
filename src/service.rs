@@ -215,14 +215,15 @@ mod linux {
                     // the inputs are read only here, when a poke is due: their events carry their own time, so what
                     // queued since the last look tells when the tablet was last used, and writing on it never wakes
                     // this service
-                    // (an event stamped after now, from a clock set back, counts as now)
                     let newest = [
                         heard(&mut inputs.pen.file, own_ms),
                         inputs.touch.as_mut().and_then(|t| heard(&mut t.file, 0)),
                     ];
                     for t in newest.into_iter().flatten() {
-                        real_ms = real_ms.max(t.min(now_ms()));
+                        real_ms = real_ms.max(t);
                     }
+                    // a clock set back leaves the stored time ahead of now: that waits one quiet time, no longer
+                    real_ms = real_ms.min(now_ms());
                     let next = match look(&inputs, real_ms, now_ms()) {
                         Look::Poke => {
                             own_ms = now_ms();
