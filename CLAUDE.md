@@ -17,7 +17,7 @@ scripts/build.sh   the static aarch64 binary into dist/, with SHA256SUMS (CI run
 - `src/setup.rs`: paths, the unit, the status and state lines. `src/service.rs`: the commands and the service loop.
 - `src/persist.rs`: lasting writes to the root partition's own `/etc`, the same module as xovi-tripletap-rs
   (proven there and in `tests/overlay.sh`).
-- `docs/INTERFACE.md`: what other programs rely on (the rmfakecloud-rs link script and web page, rMPaprika, the
+- `docs/INTERFACE.md`: what other programs rely on (the rmfakecloud-rs link script and web page, rmPaprika, the
   Battery toggle). Change it only with a changelog entry, and tell those projects.
 
 ## Rules

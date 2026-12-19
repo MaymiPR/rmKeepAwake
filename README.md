@@ -8,7 +8,7 @@
 # rmKeepAwake
 
 Keep a reMarkable Paper Pro tablet awake from the tablet itself, with a switch and timed holds for a home server's
-web page, the tablet's Battery settings and apps such as rMPaprika. One small static Rust service that writes a
+web page, the tablet's Battery settings and apps such as rmPaprika. One small static Rust service that writes a
 hovering-pen event the interface counts as use; installs without restarting the interface.
 
 > **While it holds, the tablet does not sleep: it stays unlocked for whoever picks it up, and it uses battery.**
@@ -45,7 +45,7 @@ keep this tablet awake.
 | Reason | Set by | Holds until |
 |---|---|---|
 | The switch | `rmkeepawake on` over SSH (the home server's web page), or the toggle in Settings, Battery | it is switched off. It stays on across a restart of the interface and a reboot. |
-| A timed hold | an app on the tablet, such as rMPaprika while a timer runs | its deadline, or when the app stops renewing it for 3 minutes (the app closed or crashed), and at most 4 hours |
+| A timed hold | an app on the tablet, such as rmPaprika while a timer runs | its deadline, or when the app stops renewing it for 3 minutes (the app closed or crashed), and at most 4 hours |
 
 A hold that reached its 4 hours ends even when the app keeps asking; deleting and writing the hold again does not
 start a new 4 hours. After 10 minutes without a hold the app may begin a new one. Holds are kept in memory and are
