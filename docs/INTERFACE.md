@@ -143,5 +143,8 @@ function readState(done) {
 ```
 
 A toggle writes the switch: `PUT file:///home/root/rmkeepawake/switch` with `on\n` or `off\n`, then reads the state.
+An `XMLHttpRequest` write to a file is not a rename: for a moment a reader can see the file empty or half written. The
+service reads such a switch as off and reads it again when the write closes the file (it watches for that), so the
+state settles within a moment; a hold read that way counts as let go for that moment and continues its 4 hours.
 Check `file:///home/root/rmkeepawake/version.txt` to tell "not installed" (missing) from "installed, service not
 running" (present, no state).
