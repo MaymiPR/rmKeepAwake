@@ -9,6 +9,8 @@
 //!   restarts the limit; after `REST` without a hold it may begin a new one.
 //! - At most `MAX_HOLDS` holders count, the first by name; the files are input from any program and are read with
 //!   strict limits.
+//! - While held, the pen moves only when nobody uses the tablet: not while a pen is near or a finger rests on the
+//!   screen, and not within 30 s of real input (`when_to_poke`).
 
 use std::collections::BTreeMap;
 
@@ -168,6 +170,30 @@ impl Holds {
     }
 }
 
+/// What the service does when a poke is due.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Look {
+    /// Nobody is using the tablet: poke now, and look again a full period later.
+    Poke,
+    /// The tablet is in use, which keeps it awake by itself: look again after this long.
+    Later(std::time::Duration),
+}
+
+/// When a poke is due: never while a pen is near or a finger rests on the screen (`busy`), nor within `quiet_ms` of
+/// the newest real input (`real_ms`, ms since 1970); then look again when that quiet time has passed, or after
+/// `every` while the pen or finger stays.
+pub fn when_to_poke(busy: bool, real_ms: u64, now_ms: u64, quiet_ms: u64, every: std::time::Duration) -> Look {
+    if busy {
+        return Look::Later(every);
+    }
+    let since = now_ms.saturating_sub(real_ms);
+    if real_ms > 0 && since < quiet_ms {
+        Look::Later(std::time::Duration::from_millis(quiet_ms - since))
+    } else {
+        Look::Poke
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +294,21 @@ mod tests {
         assert_eq!(d.until(), 2000);
         let d = h.decide(false, &files, 1100);
         assert_eq!(d.reasons(), "paprika,zeta");
+    }
+
+    #[test]
+    fn no_poke_while_in_use_and_the_next_look_when_the_quiet_time_ends() {
+        use std::time::Duration;
+        let every = Duration::from_secs(30);
+        // nobody used it yet, or long ago
+        assert_eq!(when_to_poke(false, 0, 1_000_000, 30_000, every), Look::Poke);
+        assert_eq!(when_to_poke(false, 900_000, 1_000_000, 30_000, every), Look::Poke);
+        assert_eq!(when_to_poke(false, 970_000, 1_000_000, 30_000, every), Look::Poke);
+        // used 10 s ago: look again in 20 s, when the 30 s have passed
+        assert_eq!(when_to_poke(false, 990_000, 1_000_000, 30_000, every), Look::Later(Duration::from_secs(20)));
+        // a pen near or a finger resting: never now, whatever the last event
+        assert_eq!(when_to_poke(true, 0, 1_000_000, 30_000, every), Look::Later(every));
+        // an event stamped in the future (the clock moved back) waits the whole quiet time, no longer
+        assert_eq!(when_to_poke(false, 1_005_000, 1_000_000, 30_000, every), Look::Later(Duration::from_secs(30)));
     }
 }
