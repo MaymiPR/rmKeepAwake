@@ -86,7 +86,13 @@ pub fn height(r: Range) -> i32 {
 
 /// The poke: in range at (x, y) above the screen, a move of a few units, out of range; each step closed by a
 /// report. Nothing touches the screen: no `BTN_TOUCH`, no pressure.
+///
+/// The kernel drops an axis value equal to the one it holds, so every axis changes within the poke and ends on a
+/// value the next poke's first report differs from: the position moves by 10 units and the distance by 1. An
+/// interface that starts while the held distance already equals the poke's would otherwise never see a distance,
+/// and then counts no poke as use.
 pub fn hover(x: i32, y: i32, distance: i32) -> Vec<u8> {
+    let farther = if distance < i32::MAX { distance + 1 } else { distance - 1 };
     let events = [
         (EV_KEY, BTN_TOOL_PEN, 1),
         (EV_ABS, ABS_X, x),
@@ -95,6 +101,7 @@ pub fn hover(x: i32, y: i32, distance: i32) -> Vec<u8> {
         (EV_SYN, SYN_REPORT, 0),
         (EV_ABS, ABS_X, x.saturating_add(10)),
         (EV_ABS, ABS_Y, y.saturating_add(10)),
+        (EV_ABS, ABS_DISTANCE, farther),
         (EV_SYN, SYN_REPORT, 0),
         (EV_KEY, BTN_TOOL_PEN, 0),
         (EV_SYN, SYN_REPORT, 0),
@@ -273,9 +280,18 @@ mod tests {
     #[test]
     fn the_poke_hovers_moves_and_leaves_and_never_touches() {
         let p = hover(1000, 2000, 50);
-        assert_eq!(p.len(), 10 * EVENT_SIZE);
-        let events: Vec<(u16, u16, i32)> = p
-            .chunks_exact(EVENT_SIZE)
+        assert_eq!(p.len(), 11 * EVENT_SIZE);
+        let events = parts(&p);
+        assert_eq!(events[0], (EV_KEY, BTN_TOOL_PEN, 1));
+        assert!(events.contains(&(EV_ABS, ABS_X, 1000)) && events.contains(&(EV_ABS, ABS_Y, 2010)));
+        assert_eq!(events[events.len() - 2], (EV_KEY, BTN_TOOL_PEN, 0));
+        assert_eq!(events[events.len() - 1], (EV_SYN, SYN_REPORT, 0));
+        assert!(!events.iter().any(|e| e.0 == EV_KEY && e.1 == BTN_TOUCH));
+        assert!(!events.iter().any(|e| e.0 == EV_ABS && e.1 == ABS_DISTANCE && e.2 == 0));
+    }
+
+    fn parts(p: &[u8]) -> Vec<(u16, u16, i32)> {
+        p.chunks_exact(EVENT_SIZE)
             .map(|c| {
                 let at = EVENT_SIZE - 8;
                 (
@@ -284,13 +300,32 @@ mod tests {
                     i32::from_le_bytes([c[at + 4], c[at + 5], c[at + 6], c[at + 7]]),
                 )
             })
-            .collect();
-        assert_eq!(events[0], (EV_KEY, BTN_TOOL_PEN, 1));
-        assert!(events.contains(&(EV_ABS, ABS_X, 1000)) && events.contains(&(EV_ABS, ABS_Y, 2010)));
-        assert_eq!(events[events.len() - 2], (EV_KEY, BTN_TOOL_PEN, 0));
-        assert_eq!(events[events.len() - 1], (EV_SYN, SYN_REPORT, 0));
-        assert!(!events.iter().any(|e| e.0 == EV_KEY && e.1 == BTN_TOUCH));
-        assert!(!events.iter().any(|e| e.0 == EV_ABS && e.1 == ABS_DISTANCE && e.2 == 0));
+            .collect()
+    }
+
+    /// The kernel keeps one value per axis and drops an event that repeats it. Played against that, each poke after
+    /// the first must still deliver every axis it writes: the interface may have started after the last real pen use.
+    #[test]
+    fn every_poke_changes_every_axis_the_kernel_holds() {
+        for distance in [1, 50, 32767, i32::MAX] {
+            let p = parts(&hover(1000, 2000, distance));
+            let mut held = std::collections::HashMap::new();
+            let mut delivered = std::collections::HashMap::new();
+            for round in 0..3 {
+                delivered.clear();
+                for &(kind, code, value) in &p {
+                    if kind == EV_ABS && held.insert(code, value) != Some(value) {
+                        *delivered.entry(code).or_insert(0) += 1;
+                    }
+                }
+                if round > 0 {
+                    for axis in [ABS_X, ABS_Y, ABS_DISTANCE] {
+                        assert!(delivered.get(&axis).copied().unwrap_or(0) >= 1, "axis {axis} at {distance}");
+                    }
+                }
+            }
+            assert!(!p.iter().any(|e| e.0 == EV_ABS && e.1 == ABS_DISTANCE && e.2 <= 0));
+        }
     }
 
     #[test]
