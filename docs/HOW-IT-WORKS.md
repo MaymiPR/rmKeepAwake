@@ -78,11 +78,20 @@ nothing else on the page and reads no other file.
 
 ## Battery
 
-Not measured yet: to be filled in from the tablet's battery gauge during the first test.
+Measured on a Paper Pro Move (2026-12-19, front light off, Wi-Fi on, 10 minutes held by the switch): the battery gauge
+showed about 115 mA on average, about 5% of the battery an hour. Asleep, the tablet uses a small fraction of that. The
+service's own share (one wake and one write every 30 seconds) is too small to see in those numbers.
 
 ## What was tested
 
 - The signal, on a Paper Pro Move with software 3.29.1 (2026-12-19), with a test script before the service existed:
   see the table above.
+- Version 0.1.0 on the same tablet (2026-12-19): installed without restarting the interface (the root partition
+  read-only again afterwards); with the switch on from 05:24:54 the tablet stayed awake past the moment it would have
+  slept (4 minutes after its wake at 05:24:05) until the switch went off at 05:34:37, more than two sleep delays, with
+  a movement every 30 seconds; switched off, its light sleep came at 05:38:25, exactly 4 minutes after the last
+  movement. A 40 second hold ended at its deadline, and a hold that was not renewed ended by itself after 3 minutes.
+  `uninstall` left nothing: no unit or link in the running `/etc` or in the root partition's own `/etc` (checked
+  through a read-only bind of `/`), no folders, no patch. The Battery toggle's patch loads with qmldiff.
 - In CI: the rules for the switch and holds, the event layout, the pen search, the lines for scripts, and the lasting
   writes on real mounts shaped like the tablet's (`tests/overlay.sh`).

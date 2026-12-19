@@ -57,8 +57,8 @@ program running as root can turn the switch on).
 
 The service itself wakes once every 30 seconds for one write: its own cost is too small to measure. The cost is the
 tablet staying awake: the screen keeps its picture (e-ink needs no power for that), but the processor and Wi-Fi do not
-go to sleep. Measured on a Paper Pro Move: see [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md#battery). When nothing
-holds, the tablet sleeps exactly as without rmKeepAwake.
+go to sleep. Measured on a Paper Pro Move: about 5% of the battery an hour while held
+([details](docs/HOW-IT-WORKS.md#battery)). When nothing holds, the tablet sleeps exactly as without rmKeepAwake.
 
 ## Quick start
 
