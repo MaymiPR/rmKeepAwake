@@ -121,7 +121,7 @@ pub fn key_down(state: &[u8], bit: usize) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-pub use linux::{Device, Inputs};
+pub use linux::Inputs;
 
 #[cfg(target_os = "linux")]
 mod linux {
