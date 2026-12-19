@@ -75,7 +75,8 @@ rmkeepawake <installed|repaired|uninstalled> restart=no [dry-run=yes]
 | `/run/rmkeepawake/holds/<name>` | a holder (QML, or `rmkeepawake hold`) | the service | A deadline in Unix seconds and a newline; `0` lets go. |
 | `/run/rmkeepawake/state` | the service | anyone | The service's state line (below). Missing when the service is not running. |
 
-`/run/rmkeepawake` is in memory: systemd makes it when the service starts and removes it when the service stops, so
+All of them are root's alone (folders `0700`, files `0600`); the interface and its apps run as root. `/run/rmkeepawake`
+is in memory: systemd makes it when the service starts and removes it when the service stops, so
 holds are gone after a reboot or a stop.
 
 ### Holds
@@ -85,7 +86,8 @@ holds are gone after a reboot or a stop.
 - Write the file again at least every 60 seconds while you need the hold. A file not written for 3 minutes is a
   holder that went away, and its hold ends.
 - A hold lasts at most 4 hours from when it began, even when renewed. Writing `0`, removing the file or rewriting it
-  does not start a new 4 hours; only 10 minutes without a hold from that holder does.
+  does not start a new 4 hours; only 10 minutes without a hold from that holder does. The cap is not a guarantee: a
+  new name, or a restart of the service, starts a new 4 hours.
 - At most 16 holders count (the first by name). The files must be regular files of at most 32 bytes; anything else is
   ignored.
 
