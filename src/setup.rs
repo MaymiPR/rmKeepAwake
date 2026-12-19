@@ -281,6 +281,10 @@ mod tests {
         // the patch changes only the Battery settings page, and writes only the two files of the interface
         assert!(PATCH_TEXT.contains("AFFECT /qml/device/view/settings/Battery.qml"));
         assert_eq!(PATCH_TEXT.matches("AFFECT ").count(), 1);
+        // qmldiff needs every TRAVERSE and AFFECT closed, or it refuses the whole file
+        assert_eq!(PATCH_TEXT.matches("\n    TRAVERSE ").count() + PATCH_TEXT.matches("\n        TRAVERSE ").count(), 2);
+        assert_eq!(PATCH_TEXT.matches("END TRAVERSE").count(), 2);
+        assert!(PATCH_TEXT.trim_end().ends_with("END AFFECT"));
         assert!(PATCH.starts_with(PATCH_DIR) && PATCH.ends_with(".qmd"));
         assert_eq!(PATCH_TEXT.matches("\"PUT\"").count(), 1);
         assert!(PATCH_TEXT.contains("file:///home/root/rmkeepawake/switch"));

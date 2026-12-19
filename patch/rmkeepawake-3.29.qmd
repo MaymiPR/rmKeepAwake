@@ -96,3 +96,6 @@ AFFECT /qml/device/view/settings/Battery.qml
                     onTriggered: rmKeepAwakePanel.refresh()
                 }
             }
+        END TRAVERSE
+    END TRAVERSE
+END AFFECT
