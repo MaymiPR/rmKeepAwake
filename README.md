@@ -1,4 +1,11 @@
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/branding/rmkeepawake-banner-dark.svg">
+    <img src="docs/branding/rmkeepawake-banner-light.svg" alt="rmKeepAwake: keep a reMarkable awake from the tablet itself" width="100%">
+  </picture>
+</p>
+
+<p align="center">
   <a href="https://github.com/MaymiPR/rmKeepAwake/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MaymiPR/rmKeepAwake/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Tested on: Paper Pro Move, software 3.29.1" src="https://img.shields.io/badge/tested%20on-Paper%20Pro%20Move%2C%203.29.1-1d2333">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPL--3.0-0E7C66"></a>
