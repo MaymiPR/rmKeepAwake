@@ -1,7 +1,8 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/branding/rmkeepawake-banner-dark.svg">
-    <img src="docs/branding/rmkeepawake-banner-light.svg" alt="rmKeepAwake: keep a reMarkable awake from the tablet itself" width="100%">
+    <img src="docs/branding/rmkeepawake-banner-light.svg"
+      alt="rmKeepAwake: keep a reMarkable awake from the tablet itself" width="100%">
   </picture>
 </p>
 
