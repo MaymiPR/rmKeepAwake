@@ -314,6 +314,9 @@ mod tests {
         assert!(PATCH.starts_with(PATCH_DIR) && PATCH.ends_with(".qmd"));
         assert_eq!(PATCH_TEXT.matches("\"PUT\"").count(), 1);
         assert!(PATCH_TEXT.contains("file:///home/root/rmkeepawake/switch"));
+        // the page says who holds in words, never a holder's raw name
+        assert!(PATCH_TEXT.contains("\"Kept awake by \"") && PATCH_TEXT.contains("\"a Paprika timer\""));
+        assert!(!PATCH_TEXT.contains("Kept awake now for") && !PATCH_TEXT.contains("service is not running"));
     }
 
     #[test]

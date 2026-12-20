@@ -66,9 +66,18 @@ AFFECT /qml/device/view/settings/Battery.qml
                     label: "Keep awake"
                     description: {
                         if (!rmKeepAwakePanel.running)
-                            return "The rmKeepAwake service is not running.";
-                        var now = (rmKeepAwakePanel.holding && !rmKeepAwakePanel.switchOn)
-                            ? "Kept awake now for: " + rmKeepAwakePanel.reasons.split(",").join(", ") + ". " : "";
+                            return "Keep awake is not running. Repair it from the server's Tools.";
+                        // the holders in words, never their raw names: rmPaprika's timer, or another app
+                        var by = [];
+                        rmKeepAwakePanel.reasons.split(",").forEach(function (r) {
+                            if (r === "" || r === "none" || r === "switch")
+                                return;
+                            var w = r === "paprika" ? "a Paprika timer" : "another app";
+                            if (by.indexOf(w) < 0)
+                                by.push(w);
+                        });
+                        var now = (rmKeepAwakePanel.holding && !rmKeepAwakePanel.switchOn && by.length > 0)
+                            ? "Kept awake by " + by.join(" and ") + ". " : "";
                         return now + "While on, the tablet does not sleep: it stays unlocked and uses battery.";
                     }
                     Layout.fillWidth: true

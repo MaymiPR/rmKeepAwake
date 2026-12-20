@@ -23,5 +23,6 @@ All notable changes to this project are documented here. The format follows
   [docs/INTERFACE.md](docs/INTERFACE.md).
 - A "Keep awake" toggle in the tablet's Settings, Battery (a qt-resource-rebuilder patch for software 3.29), put in
   place by `install` and `repair` and removed by `uninstall` and on another software version; `status` reports it as
-  `toggle=`. Its blocks are closed, which qmldiff needs to load it.
+  `toggle=`. Its blocks are closed, which qmldiff needs to load it. It names who holds in words ("Kept awake by a
+  Paprika timer"), and points to the server's Tools when the service is not running.
 - A static binary for the Paper Pro family (`aarch64`), with `SHA256SUMS` and a build provenance attestation.
