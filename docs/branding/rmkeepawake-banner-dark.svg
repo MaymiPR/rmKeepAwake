@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="rmKeepAwake: Keep a reMarkable awake from the tablet itself">
+  <!-- the mark: the reMarkable's outline with a sun inside it -->
+  <g transform="translate(544 20) scale(2)" fill="none"><rect x="19" y="7" width="58" height="82" rx="11" stroke="#F2A65A" stroke-width="5"/><circle cx="48" cy="48" r="9" fill="#F2A65A"/><path d="M62 48H68M34 48H28M48 34V28M48 62V68M57.9 57.9L62.1 62.1M38.1 38.1L33.9 33.9M57.9 38.1L62.1 33.9M38.1 57.9L33.9 62.1" stroke="#F2A65A" stroke-width="4.5" stroke-linecap="round"/></g>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+    <text x="640" y="290" font-size="84" font-weight="700" fill="#F2A65A" letter-spacing="1">rmKeepAwake</text>
+    <text x="640" y="338" font-size="28" fill="#cfd1d2">Keep a reMarkable awake from the tablet itself</text>
+    <text x="640" y="392" font-size="20" fill="#8a8d8f" letter-spacing="1">reMarkable   ·   Rust   ·   Open source</text>
+  </g>
+</svg>
